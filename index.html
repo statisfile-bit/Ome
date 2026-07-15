@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Umingle - Video Chat</title>
+
+    <style>
+        /* ========== RESET ========== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            height: 100%;
+            background: #000000;
+            color: #ffffff;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            overflow: hidden;
+        }
+
+        /* ========== APP ========== */
+        .app {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 8px;
+            gap: 8px;
+            background: #000000;
+        }
+
+        /* ========== VIDEO GRID ========== */
+        .video-grid {
+            display: flex;
+            flex: 1;
+            gap: 6px;
+            min-height: 0;
+        }
+
+        .video-wrapper {
+            flex: 1;
+            position: relative;
+            background: #0a0a0a;
+            border-radius: 12px;
+            overflow: hidden;
+            aspect-ratio: 4/3;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid #1a1a1a;
+        }
+
+        .video-wrapper video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            background: #0a0a0a;
+        }
+
+        #selfVideo {
+            transform: rotateY(180deg);
+        }
+
+        .video-label {
+            position: absolute;
+            bottom: 10px;
+            left: 12px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.5);
+            background: rgba(0, 0, 0, 0.6);
+            padding: 4px 10px;
+            border-radius: 6px;
+            pointer-events: none;
+            font-weight: 500;
+        }
+
+        .status-badge {
+            position: absolute;
+            top: 10px;
+            right: 12px;
+            font-size: 11px;
+            padding: 4px 10px;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            pointer-events: none;
+        }
+
+        .status-badge.online {
+            color: #4ade80;
+            border-color: rgba(74, 222, 128, 0.2);
+        }
+
+        .status-badge.waiting {
+            color: #facc15;
+            border-color: rgba(250, 204, 21, 0.2);
+        }
+
+        .status-badge.offline {
+            color: #f87171;
+            border-color: rgba(248, 113, 113, 0.2);
+        }
+
+        .status-badge.connecting {
+            color: #60a5fa;
+            border-color: rgba(96, 165, 250, 0.2);
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%,
+            100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.4;
+            }
+        }
+
+        /* ========== CONTROLS ========== */
+        .bottom-section {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex-shrink: 0;
+            padding: 4px 0;
+        }
+
+        .controls {
+            display: flex;
+            gap: 6px;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .btn {
+            padding: 10px 24px;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            flex-shrink: 0;
+        }
+
+        .btn:active {
+            transform: scale(0.96);
+        }
+
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-success {
+            background: #22c55e;
+            color: #fff;
+        }
+        .btn-success:hover:not(:disabled) {
+            background: #16a34a;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: #fff;
+        }
+        .btn-danger:hover:not(:disabled) {
+            background: #dc2626;
+        }
+
+        .btn-outline {
+            background: transparent;
+            color: #e5e7eb;
+            border: 1px solid #2a2a2a;
+        }
+        .btn-outline:hover:not(:disabled) {
+            background: #1a1a1a;
+            border-color: #3a3a3a;
+        }
+
+        .btn-primary {
+            background: #3b82f6;
+            color: #fff;
+        }
+        .btn-primary:hover:not(:disabled) {
+            background: #2563eb;
+        }
+
+        /* ========== CHAT ========== */
+        .chat-area {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .chat-messages {
+            flex: 1;
+            height: 50px;
+            overflow-y: auto;
+            background: #0a0a0a;
+            border-radius: 10px;
+            padding: 8px 12px;
+            font-size: 14px;
+            border: 1px solid #1a1a1a;
+            scroll-behavior: smooth;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .chat-messages::-webkit-scrollbar {
+            width: 4px;
+        }
+        .chat-messages::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+        }
+
+        .chat-message {
+            display: flex;
+            gap: 6px;
+            align-items: baseline;
+            animation: fadeIn 0.2s ease;
+        }
+
+        .chat-message .sender {
+            font-weight: 600;
+            font-size: 12px;
+            flex-shrink: 0;
+        }
+        .chat-message .sender.you {
+            color: #60a5fa;
+        }
+        .chat-message .sender.stranger {
+            color: #fb7185;
+        }
+        .chat-message .sender.system {
+            color: #6b7280;
+            font-weight: 400;
+        }
+
+        .chat-message .text {
+            word-break: break-word;
+            font-size: 13px;
+            color: #e5e7eb;
+        }
+        .chat-message .text.system {
+            color: #6b7280;
+            font-style: italic;
+            font-size: 12px;
+        }
+
+        .chat-message .time {
+            font-size: 10px;
+            color: #4b5563;
+            flex-shrink: 0;
+            margin-left: auto;
+        }
+
+        .chat-empty {
+            color: #4b5563;
+            font-size: 13px;
+            text-align: center;
+            margin: auto;
+        }
+
+        .typing-indicator .text {
+            color: #6b7280 !important;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(4px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .dots::after {
+            content: "...";
+            animation: dots 1.2s infinite;
+        }
+
+        @keyframes dots {
+            0% {
+                content: ".";
+            }
+            33% {
+                content: "..";
+            }
+            66% {
+                content: "...";
+            }
+        }
+
+        /* ========== CHAT INPUT ========== */
+        .chat-input-area {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .chat-input-area input {
+            flex: 1;
+            background: #0a0a0a;
+            border: 1px solid #1a1a1a;
+            border-radius: 10px;
+            padding: 10px 14px;
+            color: #ffffff;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .chat-input-area input::placeholder {
+            color: #4b5563;
+        }
+        .chat-input-area input:focus {
+            border-color: #4b5563;
+        }
+        .chat-input-area input:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        /* ========== ONLINE COUNT ========== */
+        .online-count {
+            position: fixed;
+            top: 12px;
+            right: 16px;
+            font-size: 13px;
+            color: #4ade80;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 6px 14px;
+            border-radius: 20px;
+            border: 1px solid rgba(74, 222, 128, 0.15);
+            z-index: 100;
+            pointer-events: none;
+            backdrop-filter: blur(8px);
+        }
+
+        .online-count span {
+            font-weight: 700;
+        }
+
+        /* ========== RESPONSIVE ========== */
+        @media (max-width: 700px) {
+            .video-grid {
+                flex-direction: column;
+            }
+            .video-wrapper {
+                aspect-ratio: 4/3;
+                max-height: 45vh;
+            }
+            .chat-messages {
+                height: 40px;
+                font-size: 13px;
+                padding: 6px 10px;
+            }
+            .chat-input-area input {
+                font-size: 13px;
+                padding: 8px 12px;
+            }
+            .btn {
+                padding: 8px 14px;
+                font-size: 12px;
+            }
+            .controls .btn {
+                padding: 6px 16px;
+                font-size: 12px;
+            }
+            .online-count {
+                font-size: 11px;
+                padding: 4px 10px;
+                top: 8px;
+                right: 10px;
+            }
+            .video-label {
+                font-size: 10px;
+                padding: 2px 8px;
+            }
+            .status-badge {
+                font-size: 9px;
+                padding: 2px 8px;
+                top: 6px;
+                right: 8px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .app {
+                padding: 4px;
+                gap: 4px;
+            }
+            .video-grid {
+                gap: 4px;
+            }
+            .video-wrapper {
+                border-radius: 8px;
+            }
+            .bottom-section {
+                gap: 4px;
+            }
+            .chat-area {
+                gap: 4px;
+            }
+            .chat-messages {
+                height: 34px;
+                font-size: 12px;
+                padding: 4px 8px;
+                border-radius: 8px;
+            }
+            .chat-input-area input {
+                font-size: 12px;
+                padding: 6px 10px;
+                border-radius: 8px;
+            }
+            .btn {
+                padding: 6px 12px;
+                font-size: 11px;
+                border-radius: 8px;
+            }
+            .controls .btn {
+                padding: 5px 12px;
+                font-size: 11px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ONLINE COUNT -->
+    <div class="online-count">
+        👤 <span id="countNumber">0</span> online
+    </div>
+
+    <!-- APP -->
+    <div class="app">
+
+        <!-- VIDEO GRID -->
+        <div class="video-grid">
+
+            <!-- Remote Video (Stranger) -->
+            <div class="video-wrapper" id="remoteWrapper">
+                <video id="remoteVideo" playsinline autoplay></video>
+                <div class="video-label">Stranger</div>
+                <div class="status-badge offline" id="remoteStatus">● Offline</div>
+            </div>
+
+            <!-- Local Video (You) -->
+            <div class="video-wrapper" id="localWrapper">
+                <video id="selfVideo" playsinline autoplay muted></video>
+                <div class="video-label">You</div>
+                <div class="status-badge waiting" id="localStatus">● Waiting</div>
+            </div>
+
+        </div>
+
+        <!-- BOTTOM SECTION -->
+        <div class="bottom-section">
+
+            <!-- Controls -->
+            <div class="controls">
+                <button class="btn btn-success" id="startBtn">▶ Start</button>
+                <button class="btn btn-danger" id="stopBtn" disabled>⏹ Stop</button>
+                <button class="btn btn-outline" id="skipBtn" disabled>⏭ Skip</button>
+            </div>
+
+            <!-- Chat Area -->
+            <div class="chat-area">
+                <div class="chat-messages" id="chatMessages">
+                    <div class="chat-empty">💬 Press Start to find a partner...</div>
+                </div>
+            </div>
+
+            <!-- Chat Input -->
+            <div class="chat-input-area">
+                <input type="text" id="chatInput" placeholder="Type a message..." disabled>
+                <button class="btn btn-primary" id="sendBtn" disabled>Send</button>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- ========================================== -->
+    <!-- JAVASCRIPT - FULL WEBRTC + WEBSOCKET      -->
+    <!-- ========================================== -->
+    <script>
+        // ========================================== //
+        // DOM REFS
+        // ========================================== //
+        const selfVideo = document.getElementById('selfVideo');
+        const remoteVideo = document.getElementById('remoteVideo');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const skipBtn = document.getElementById('skipBtn');
+        const sendBtn = document.getElementById('sendBtn');
+        const chatInput = document.getElementById('chatInput');
+        const chatMessages = document.getElementById('chatMessages');
+        const remoteStatus = document.getElementById('remoteStatus');
+        const localStatus = document.getElementById('localStatus');
+        const countNumber = document.getElementById('countNumber');
+
+        // ========================================== //
+        // STATE
+        // ========================================== //
+        let localStream = null;
+        let peerConnection = null;
+        let dataChannel = null;
+        let ws = null;
+        let isConnected = false;
+        let isCallActive = false;
+        let myId = null;
+        let partnerId = null;
+        let onlineCount = 0;
+        let reconnectAttempts = 0;
+        const MAX_RECONNECT = 5;
+
+        // ========================================== //
+        // WEBSOCKET CONNECTION KE UMLINGE
+        // ========================================== //
+        function connectWebSocket() {
+            try {
+                // WebSocket URL ke server Umingle
+                const wsUrl = 'wss://umingle.com/ws';
+                // Cadangan pakai ws kalau wss ga jalan
+                // const wsUrl = 'ws://umingle.com/ws';
+
+                ws = new WebSocket(wsUrl);
+
+                ws.onopen = function() {
+                    console.log('✅ WebSocket Connected');
+                    setLocalStatus('Connected', 'waiting');
+                    startBtn.disabled = false;
+                    addChatMessage('System', '✅ Connected to server!', 'system');
+                    reconnectAttempts = 0;
+
+                    // Kirim sinyal siap
+                    sendWsMessage({
+                        event: 'ready',
+                        timestamp: Date.now()
+                    });
+                };
+
+                ws.onmessage = function(event) {
+                    try {
+                        const data = JSON.parse(event.data);
+                        console.log('📩 WS Message:', data);
+                        handleWsMessage(data);
+                    } catch (e) {
+                        console.error('❌ Parse error:', e);
+                    }
+                };
+
+                ws.onclose = function() {
+                    console.log('❌ WebSocket Disconnected');
+                    setLocalStatus('Disconnected', 'offline');
+                    startBtn.disabled = true;
+                    addChatMessage('System', '❌ Disconnected from server', 'system');
+
+                    // Attempt reconnect
+                    if (reconnectAttempts < MAX_RECONNECT) {
+                        reconnectAttempts++;
+                        setTimeout(connectWebSocket, 3000 * reconnectAttempts);
+                    }
+                };
+
+                ws.onerror = function(err) {
+                    console.error('❌ WebSocket Error:', err);
+                };
+
+            } catch (e) {
+                console.error('❌ WebSocket init error:', e);
+                // Fallback ke simulasi kalau ga bisa konek
+                startSimulationMode();
+            }
+        }
+
+        // ========================================== //
+        // SEND WEBSOCKET MESSAGE
+        // ========================================== //
+        function sendWsMessage(data) {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify(data));
+            }
+        }
+
+        // ========================================== //
+        // HANDLE WEBSOCKET MESSAGE
+        // ========================================== //
+        function handleWsMessage(data) {
+            switch (data.event) {
+                case 'welcome':
+                    myId = data.id;
+                    console.log('🆔 My ID:', myId);
+                    break;
+
+                case 'online_count':
+                    onlineCount = data.count;
+                    countNumber.textContent = onlineCount.toLocaleString();
+                    break;
+
+                case 'partner_found':
+                    partnerId = data.partnerId;
+                    setRemoteStatus('Partner found!', 'online');
+                    addChatMessage('System', `🎉 Partner found!`, 'system');
+                    startCall(partnerId);
+                    break;
+
+                case 'offer':
+                    handleOffer(data);
+                    break;
+
+                case 'answer':
+                    handleAnswer(data);
+                    break;
+
+                case 'ice_candidate':
+                    handleIceCandidate(data);
+                    break;
+
+                case 'chat_message':
+                    addChatMessage('Stranger', data.text, 'stranger');
+                    break;
+
+                case 'typing':
+                    showTyping(true);
+                    clearTimeout(window.typingTimeout);
+                    window.typingTimeout = setTimeout(() => showTyping(false), 2000);
+                    break;
+
+                case 'partner_disconnected':
+                    setRemoteStatus('Disconnected', 'offline');
+                    addChatMessage('System', '👋 Partner disconnected', 'system');
+                    isCallActive = false;
+                    isConnected = false;
+                    skipBtn.disabled = true;
+                    chatInput.disabled = true;
+                    sendBtn.disabled = true;
+                    remoteVideo.srcObject = null;
+                    if (peerConnection) {
+                        peerConnection.close();
+                        peerConnection = null;
+                    }
+                    break;
+
+                case 'error':
+                    addChatMessage('System', `❌ ${data.message}`, 'system');
+                    break;
+
+                default:
+                    console.log('📨 Unknown event:', data.event);
+            }
+        }
+
+        // ========================================== //
+        // WEBRTC - START CALL
+        // ========================================== //
+        function startCall(targetId) {
+            if (!targetId) return;
+
+            isCallActive = true;
+            isConnected = true;
+            setLocalStatus('Calling...', 'connecting');
+            setRemoteStatus('Connecting...', 'connecting');
+            skipBtn.disabled = false;
+            chatInput.disabled = false;
+            sendBtn.disabled = false;
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+
+            createPeerConnection(targetId);
+
+            // Create offer
+            peerConnection.createOffer()
+                .then(offer => peerConnection.setLocalDescription(offer))
+                .then(() => {
+                    sendWsMessage({
+                        event: 'offer',
+                        target: targetId,
+                        sdp: peerConnection.localDescription
+                    });
+                })
+                .catch(err => console.error('❌ Offer error:', err));
+        }
+
+        // ========================================== //
+        // WEBRTC - CREATE PEER CONNECTION
+        // ========================================== //
+        function createPeerConnection(targetId) {
+            const config = {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' },
+                    { urls: 'stun:stun2.l.google.com:19302' },
+                    { urls: 'stun:stun3.l.google.com:19302' },
+                    { urls: 'stun:stun4.l.google.com:19302' }
+                ]
+            };
+
+            peerConnection = new RTCPeerConnection(config);
+
+            // Add local stream
+            if (localStream) {
+                localStream.getTracks().forEach(track => {
+                    peerConnection.addTrack(track, localStream);
+                });
+            }
+
+            // Handle remote stream
+            peerConnection.ontrack = function(event) {
+                console.log('📹 Remote stream received');
+                remoteVideo.srcObject = event.streams[0];
+                setRemoteStatus('Connected', 'online');
+                setLocalStatus('Connected', 'online');
+                addChatMessage('System', '📹 Video connected!', 'system');
+            };
+
+            // Handle ICE candidates
+            peerConnection.onicecandidate = function(event) {
+                if (event.candidate) {
+                    sendWsMessage({
+                        event: 'ice_candidate',
+                        target: targetId,
+                        candidate: event.candidate
+                    });
+                }
+            };
+
+            // Handle connection state
+            peerConnection.onconnectionstatechange = function() {
+                const state = peerConnection.connectionState;
+                console.log('🔗 Connection state:', state);
+
+                switch (state) {
+                    case 'connected':
+                        setRemoteStatus('Connected', 'online');
+                        setLocalStatus('Connected', 'online');
+                        break;
+                    case 'disconnected':
+                    case 'failed':
+                    case 'closed':
+                        isCallActive = false;
+                        isConnected = false;
+                        setRemoteStatus('Disconnected', 'offline');
+                        setLocalStatus('Disconnected', 'offline');
+                        skipBtn.disabled = true;
+                        chatInput.disabled = true;
+                        sendBtn.disabled = true;
+                        stopBtn.disabled = true;
+                        startBtn.disabled = false;
+                        remoteVideo.srcObject = null;
+                        break;
+                }
+            };
+
+            // Data Channel for chat
+            dataChannel = peerConnection.createDataChannel('chat');
+            setupDataChannel(dataChannel);
+
+            // Listen for data channel from remote
+            peerConnection.ondatachannel = function(event) {
+                dataChannel = event.channel;
+                setupDataChannel(dataChannel);
+            };
+        }
+
+        // ========================================== //
+        // DATA CHANNEL SETUP
+        // ========================================== //
+        function setupDataChannel(channel) {
+            channel.onopen = function() {
+                console.log('💬 Data channel open');
+                isConnected = true;
+                chatInput.disabled = false;
+                sendBtn.disabled = false;
+            };
+
+            channel.onmessage = function(event) {
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data.type === 'chat') {
+                        addChatMessage('Stranger', data.text, 'stranger');
+                    }
+                    if (data.type === 'typing') {
+                        showTyping(data.isTyping);
+                        if (!data.isTyping) {
+                            clearTimeout(window.typingTimeout);
+                        }
+                    }
+                } catch (e) {
+                    // Raw text fallback
+                    addChatMessage('Stranger', event.data, 'stranger');
+                }
+            };
+
+            channel.onclose = function() {
+                console.log('💬 Data channel closed');
+                isConnected = false;
+            };
+        }
+
+        // ========================================== //
+        // HANDLE OFFER
+        // ========================================== //
+        function handleOffer(data) {
+            partnerId = data.sender;
+            setRemoteStatus('Incoming call...', 'connecting');
+            setLocalStatus('Connecting...', 'connecting');
+            startBtn.disabled = true;
+
+            createPeerConnection(partnerId);
+
+            peerConnection.setRemoteDescription(new RTCSessionDescription(data.sdp))
+                .then(() => peerConnection.createAnswer())
+                .then(answer => peerConnection.setLocalDescription(answer))
+                .then(() => {
+                    sendWsMessage({
+                        event: 'answer',
+                        target: partnerId,
+                        sdp: peerConnection.localDescription
+                    });
+                    isCallActive = true;
+                    isConnected = true;
+                    skipBtn.disabled = false;
+                    chatInput.disabled = false;
+                    sendBtn.disabled = false;
+                    stopBtn.disabled = false;
+                })
+                .catch(err => console.error('❌ Answer error:', err));
+        }
+
+        // ========================================== //
+        // HANDLE ANSWER
+        // ========================================== //
+        function handleAnswer(data) {
+            if (peerConnection) {
+                peerConnection.setRemoteDescription(new RTCSessionDescription(data.sdp))
+                    .catch(err => console.error('❌ Set remote desc error:', err));
+            }
+        }
+
+        // ========================================== //
+        // HANDLE ICE CANDIDATE
+        // ========================================== //
+        function handleIceCandidate(data) {
+            if (peerConnection) {
+                peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate))
+                    .catch(err => console.error('❌ ICE error:', err));
+            }
+        }
+
+        // ========================================== //
+        // CHAT FUNCTIONS
+        // ========================================== //
+        function sendMessage() {
+            const text = chatInput.value.trim();
+            if (!text || !isConnected || !dataChannel || dataChannel.readyState !== 'open') {
+                return;
+            }
+
+            addChatMessage('You', text, 'you');
+            dataChannel.send(JSON.stringify({ type: 'chat', text: text }));
+            chatInput.value = '';
+        }
+
+        function sendTyping(isTyping) {
+            if (dataChannel && dataChannel.readyState === 'open') {
+                dataChannel.send(JSON.stringify({ type: 'typing', isTyping: isTyping }));
+            }
+        }
+
+        function addChatMessage(sender, text, type = 'stranger') {
+            const empty = chatMessages.querySelector('.chat-empty');
+            if (empty) empty.remove();
+
+            const div = document.createElement('div');
+            div.className = 'chat-message';
+
+            const senderSpan = document.createElement('span');
+            const isSystem = type === 'system';
+            senderSpan.className = 'sender ' + (isSystem ? 'system' : type);
+            senderSpan.textContent = isSystem ? '' : (type === 'you' ? 'You' : 'Stranger');
+
+            const textSpan = document.createElement('span');
+            textSpan.className = 'text' + (isSystem ? ' system' : '');
+            textSpan.textContent = text;
+
+            const timeSpan = document.createElement('span');
+            timeSpan.className = 'time';
+            timeSpan.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+            div.appendChild(senderSpan);
+            div.appendChild(textSpan);
+            div.appendChild(timeSpan);
+            chatMessages.appendChild(div);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function showTyping(isTyping) {
+            const existing = chatMessages.querySelector('.typing-indicator');
+            if (existing) existing.remove();
+
+            if (isTyping) {
+                const div = document.createElement('div');
+                div.className = 'chat-message typing-indicator';
+                div.innerHTML = `
+                    <span class="sender stranger">Stranger</span>
+                    <span class="text">typing<span class="dots"></span></span>
+                `;
+                chatMessages.appendChild(div);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+        }
+
+        // ========================================== //
+        // STATUS UPDATES
+        // ========================================== //
+        function setLocalStatus(text, type = 'waiting') {
+            localStatus.textContent = '● ' + text;
+            localStatus.className = 'status-badge ' + type;
+        }
+
+        function setRemoteStatus(text, type = 'offline') {
+            remoteStatus.textContent = '● ' + text;
+            remoteStatus.className = 'status-badge ' + type;
+        }
+
+        // ========================================== //
+        // SKIP / STOP
+        // ========================================== //
+        function skipCall() {
+            if (!isCallActive) return;
+
+            addChatMessage('System', '⏭ Skipping...', 'system');
+
+            // Send skip to server
+            sendWsMessage({
+                event: 'skip',
+                target: partnerId
+            });
+
+            // Cleanup
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+            dataChannel = null;
+            isCallActive = false;
+            isConnected = false;
+
+            remoteVideo.srcObject = null;
+            setRemoteStatus('Searching...', 'waiting');
+            setLocalStatus('Searching...', 'waiting');
+
+            skipBtn.disabled = true;
+            chatInput.disabled = true;
+            sendBtn.disabled = true;
+
+            // Find new partner
+            setTimeout(() => {
+                sendWsMessage({
+                    event: 'find_partner'
+                });
+                addChatMessage('System', '🔍 Looking for new partner...', 'system');
+            }, 500);
+        }
+
+        function stopCall() {
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+            dataChannel = null;
+            isCallActive = false;
+            isConnected = false;
+
+            remoteVideo.srcObject = null;
+            setRemoteStatus('Offline', 'offline');
+            setLocalStatus('Stopped', 'offline');
+
+            stopBtn.disabled = true;
+            skipBtn.disabled = true;
+            chatInput.disabled = true;
+            sendBtn.disabled = true;
+            startBtn.disabled = false;
+
+            addChatMessage('System', '⏹ Call ended', 'system');
+
+            // Keep camera on
+            if (localStream) {
+                selfVideo.srcObject = localStream;
+                setLocalStatus('Camera on', 'waiting');
+            }
+        }
+
+        // ========================================== //
+        // FIND PARTNER
+        // ========================================== //
+        function findPartner() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                addChatMessage('System', '❌ Not connected to server', 'system');
+                return;
+            }
+
+            setLocalStatus('Searching...', 'connecting');
+            setRemoteStatus('Searching...', 'waiting');
+            startBtn.disabled = true;
+
+            sendWsMessage({
+                event: 'find_partner'
+            });
+
+            addChatMessage('System', '🔍 Looking for a partner...', 'system');
+        }
+
+        // ========================================== //
+        // CAMERA SETUP
+        // ========================================== //
+        async function setupCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: 'user',
+                        width: { ideal: 640 },
+                        height: { ideal: 480 }
+                    },
+                    audio: true
+                });
+
+                localStream = stream;
+                selfVideo.srcObject = stream;
+                setLocalStatus('Camera on', 'waiting');
+                startBtn.disabled = true; // Tunggu WebSocket konek
+                addChatMessage('System', '📷 Camera ready!', 'system');
+                return true;
+            } catch (err) {
+                console.error('❌ Camera error:', err);
+                setLocalStatus('Camera failed', 'offline');
+                addChatMessage('System', '❌ Camera access denied. Please allow camera permissions.', 'system');
+                return false;
+            }
+        }
+
+        // ========================================== //
+        // SIMULATION MODE (Fallback)
+        // ========================================== //
+        function startSimulationMode() {
+            addChatMessage('System', '⚠️ Running in simulation mode (no server)', 'system');
+            setLocalStatus('Simulation', 'waiting');
+            startBtn.disabled = false;
+
+            // Override findPartner with simulation
+            const origFind = findPartner;
+            findPartner = function() {
+                setLocalStatus('Searching...', 'connecting');
+                setRemoteStatus('Searching...', 'waiting');
+                startBtn.disabled = true;
+                addChatMessage('System', '🔍 Looking for a partner...', 'system');
+
+                setTimeout(() => {
+                    // Simulate partner found
+                    setRemoteStatus('Connected', 'online');
+                    setLocalStatus('Connected', 'online');
+                    isCallActive = true;
+                    isConnected = true;
+                    skipBtn.disabled = false;
+                    chatInput.disabled = false;
+                    sendBtn.disabled = false;
+                    stopBtn.disabled = false;
+                    startBtn.disabled = true;
+                    addChatMessage('System', '🎉 Partner found (simulated)!', 'system');
+
+                    // Simulate stranger messages
+                    setTimeout(() => {
+                        addChatMessage('Stranger', 'Hey! 👋 How are you?', 'stranger');
+                    }, 1500);
+
+                    setTimeout(() => {
+                        addChatMessage('Stranger', 'This is a simulation! 😄', 'stranger');
+                    }, 3500);
+
+                    // Simulate remote video placeholder
+                    remoteVideo.poster = '';
+                    remoteVideo.style.background = '#0a0a0a';
+
+                }, 1500);
+            };
+
+            // Override skip
+            const origSkip = skipCall;
+            skipCall = function() {
+                if (!isCallActive) return;
+                addChatMessage('System', '⏭ Skipping...', 'system');
+                isCallActive = false;
+                isConnected = false;
+                remoteVideo.srcObject = null;
+                setRemoteStatus('Searching...', 'waiting');
+                setLocalStatus('Searching...', 'waiting');
+                skipBtn.disabled = true;
+                chatInput.disabled = true;
+                sendBtn.disabled = true;
+
+                setTimeout(() => {
+                    addChatMessage('System', '🔍 Looking for new partner...', 'system');
+                    setTimeout(() => {
+                        setRemoteStatus('Connected', 'online');
+                        setLocalStatus('Connected', 'online');
+                        isCallActive = true;
+                        isConnected = true;
+                        skipBtn.disabled = false;
+                        chatInput.disabled = false;
+                        sendBtn.disabled = false;
+                        addChatMessage('System', '🎉 New partner found!', 'system');
+                        setTimeout(() => {
+                            addChatMessage('Stranger', 'Hello again! 😊', 'stranger');
+                        }, 1000);
+                    }, 1000);
+                }, 500);
+            };
+
+            // Override stop
+            const origStop = stopCall;
+            stopCall = function() {
+                if (peerConnection) {
+                    peerConnection.close();
+                    peerConnection = null;
+                }
+                isCallActive = false;
+                isConnected = false;
+                remoteVideo.srcObject = null;
+                setRemoteStatus('Offline', 'offline');
+                setLocalStatus('Ready', 'waiting');
+                stopBtn.disabled = true;
+                skipBtn.disabled = true;
+                chatInput.disabled = true;
+                sendBtn.disabled = true;
+                startBtn.disabled = false;
+                addChatMessage('System', '⏹ Call ended', 'system');
+                if (localStream) {
+                    selfVideo.srcObject = localStream;
+                    setLocalStatus('Camera on', 'waiting');
+                }
+            };
+        }
+
+        // ========================================== //
+        // EVENT LISTENERS
+        // ========================================== //
+        startBtn.addEventListener('click', findPartner);
+        stopBtn.addEventListener('click', stopCall);
+        skipBtn.addEventListener('click', skipCall);
+        sendBtn.addEventListener('click', sendMessage);
+
+        chatInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+
+        chatInput.addEventListener('input', () => {
+            if (isConnected && dataChannel && dataChannel.readyState === 'open') {
+                sendTyping(chatInput.value.length > 0);
+            }
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && document.activeElement === chatInput) {
+                e.preventDefault();
+                sendMessage();
+            }
+            if (e.key === 'Escape') {
+                if (isCallActive) {
+                    skipCall();
+                } else {
+                    stopCall();
+                }
+            }
+            if (e.key === ' ' && !isCallActive && !startBtn.disabled) {
+                e.preventDefault();
+                findPartner();
+            }
+        });
+
+        // ========================================== //
+        // INIT
+        // ========================================== //
+        async function init() {
+            // Setup camera first            await setupCamera();
+
+            // Connect WebSocket
+            connectWebSocket();
+
+            // Update online count periodically
+            updateOnlineCount();
+            setInterval(updateOnlineCount, 30000);
+
+            addChatMessage('System', '👋 Welcome! Press Start to find a partner.', 'system');
+            console.log('🎥 Umingle Video Chat initialized');
+            console.log('📋 Shortcuts: [Space] Start | [Esc] Skip/Stop | [Enter] Send');
+        }
+
+        function updateOnlineCount() {
+            if (onlineCount > 0) {
+                countNumber.textContent = onlineCount.toLocaleString();
+            } else {
+                // Fallback random count if server not giving
+                const rand = Math.floor(Math.random() * (15000 - 8000 + 1)) + 8000;
+                countNumber.textContent = rand.toLocaleString();
+            }
+        }
+
+        // Start the app
+        init();
+    </script>
+
+</body>
+</html>
